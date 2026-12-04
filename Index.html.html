@@ -1,0 +1,319 @@
+<title>Teleprompter Somos Sal</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday tool, used at 7am before recording
+   IDEA a broadcast teleprompter glass over the phone's own camera viewfinder
+   PICTURE the live camera fills the screen; the script rolls on a dark glass band near the lens
+   COLOUR black ground, white type, salt-gold #ffd24a reading line, red #ff3b30 only for REC
+   TYPE Atkinson Hyperlegible (built for legibility at distance)
+   LAYOUT one screen: prompter band on top near the lens, camera behind, controls in a bottom bar; same on laptop */
+:root{color-scheme:dark;--bg:#000;--ink:#fff;--gold:#ffd24a;--rec:#ff3b30;--glass:rgba(0,0,0,.58);--line:rgba(255,255,255,.16);--soft:#b9b9b9}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 "Atkinson Hyperlegible",system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+button,input,textarea,select{font:inherit;color:inherit}
+#stage{position:fixed;inset:0;background:#0b0b0b;overflow:hidden}
+#cam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#cam.mirror{transform:scaleX(-1)}
+#nocam{position:absolute;inset:0;display:grid;place-items:center;padding:0 max(6vw,16px);text-align:center;color:var(--soft);background:radial-gradient(120% 80% at 50% 90%,#1c1a12,#000 70%)}
+#nocam p{max-width:30em;margin:0;font-size:15px}
+#nocam b{color:var(--ink)}
+#prompt{position:absolute;left:0;right:0;top:0;height:46%;background:var(--glass);padding-top:env(safe-area-inset-top,0px);overflow:hidden;touch-action:none;cursor:grab}
+#prompt::after{content:"";position:absolute;left:0;right:0;bottom:0;height:28%;background:linear-gradient(transparent,rgba(0,0,0,.7));pointer-events:none}
+#roll{position:absolute;left:0;right:0;top:0;padding:0 max(6vw,16px,env(safe-area-inset-right,0px)) 0 max(6vw,16px,env(safe-area-inset-left,0px));will-change:transform}
+#roll.flip{transform-origin:center}
+#roll p{margin:0 0 .55em;font-weight:700;letter-spacing:-.005em}
+#roll .mk{font-size:.42em;font-weight:400;color:var(--gold);margin:1.1em 0 .4em}
+#roll .ps{color:var(--soft);font-weight:400;text-align:center}
+#guide{position:absolute;left:0;right:0;height:0;border-top:2px solid var(--gold);opacity:.85;pointer-events:none}
+#guide::before{content:"";position:absolute;left:8px;top:-8px;border:7px solid transparent;border-left:11px solid var(--gold)}
+#top{position:absolute;left:0;right:0;top:46%;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px max(5vw,16px);font-size:14px;color:#e6e6e6;text-shadow:0 1px 3px #000,0 0 10px rgba(0,0,0,.8);pointer-events:none}
+#rec{display:flex;align-items:center;gap:8px;color:var(--ink);font-variant-numeric:tabular-nums}
+#dot{width:11px;height:11px;border-radius:50%;background:#555}
+.on #dot{background:var(--rec);animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:.25}}
+#bar{position:absolute;left:0;right:0;bottom:0;padding:14px max(4vw,12px) calc(14px + env(safe-area-inset-bottom,0px));background:linear-gradient(transparent,rgba(0,0,0,.82) 35%);display:grid;gap:12px}
+#speed{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--soft)}
+#speed input{flex:1;accent-color:var(--gold);height:32px}
+#speed output{color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums;min-width:6.5em;text-align:right}
+#row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) 84px repeat(2,minmax(0,1fr));align-items:center;justify-items:center;gap:6px}
+.b{min-width:48px;min-height:48px;padding:6px 10px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.08);font-size:13px;display:grid;place-items:center;gap:2px;line-height:1.1;cursor:pointer}
+.b svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.b:active{background:rgba(255,255,255,.2)}
+.b[disabled]{opacity:.35}
+#go{width:76px;height:76px;border-radius:50%;border:4px solid #fff;background:transparent;display:grid;place-items:center;cursor:pointer}
+#go i{width:56px;height:56px;border-radius:50%;background:var(--rec);transition:all .2s}
+.on #go i{width:30px;height:30px;border-radius:8px}
+#go.read i{background:var(--gold)}
+#count{position:absolute;inset:0;display:grid;place-items:center;font-size:clamp(90px,30vw,180px);font-weight:700;color:#fff;text-shadow:0 4px 30px #000;pointer-events:none}
+.sheet{position:absolute;inset:0;background:rgba(0,0,0,.92);overflow:auto;padding:calc(20px + env(safe-area-inset-top,0px)) max(5vw,16px) calc(24px + env(safe-area-inset-bottom,0px));-webkit-user-select:text;user-select:text}
+.sheet .in{max-width:640px;margin:0 auto;display:grid;gap:14px}
+.sheet h2{margin:0;font-size:28px;line-height:1.1;letter-spacing:-.02em}
+.sheet p{margin:0;color:var(--soft);font-size:14px}
+textarea{width:100%;min-height:42vh;background:#111;border:1px solid #333;border-radius:12px;padding:12px;font-size:16px;line-height:1.5;resize:vertical}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:12px}
+label{display:grid;gap:6px;font-size:14px;color:var(--soft)}
+label.ck{display:flex;align-items:center;gap:10px;color:var(--ink);font-size:15px}
+label.ck input{width:22px;height:22px;accent-color:var(--gold)}
+input[type=range]{accent-color:var(--gold)}
+.acts{display:flex;flex-wrap:wrap;gap:10px}
+.pri{background:var(--gold);color:#000;border:0;font-weight:700;padding:12px 18px;border-radius:12px;cursor:pointer;min-height:48px}
+.sec{background:#1b1b1b;border:1px solid #333;padding:12px 18px;border-radius:12px;cursor:pointer;min-height:48px;text-decoration:none;display:inline-grid;place-items:center}
+#out{width:100%;max-height:55vh;background:#111;border-radius:12px}
+.hint{font-size:13px;color:#8d8d8d}
+@media(min-width:900px){#prompt{left:50%;right:auto;width:min(760px,90vw);transform:translateX(-50%);border-radius:0 0 18px 18px}}
+@media(prefers-reduced-motion:reduce){.on #dot{animation:none}}
+</style>
+
+<div id="stage">
+  <video id="cam" playsinline muted autoplay></video>
+  <div id="nocam" hidden><p><b>La cámara no está disponible aquí.</b><br>Funciona como teleprompter para leer. Para grabar a la vez, abre este mismo archivo desde un enlace https en el navegador del móvil (Safari o Chrome).</p></div>
+
+  <div id="prompt" aria-label="Guion">
+    <div id="roll"></div>
+    <div id="guide"></div>
+  </div>
+
+  <div id="top">
+    <span id="rec"><span id="dot"></span><span id="clock">00:00</span></span>
+    <span id="est"></span>
+  </div>
+
+  <div id="count" hidden></div>
+
+  <div id="bar">
+    <div id="speed">
+      <span>Lento</span>
+      <input id="wpm" type="range" min="80" max="220" step="5" value="135" aria-label="Velocidad en palabras por minuto">
+      <output id="wpmv">135 pal/min</output>
+    </div>
+    <div id="row">
+      <button class="b" id="bEdit" type="button"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>Guion</button>
+      <button class="b" id="bReset" type="button"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v5h5"/></svg>Inicio</button>
+      <button id="go" type="button" aria-label="Grabar"><i></i></button>
+      <button class="b" id="bRead" type="button"><svg viewBox="0 0 24 24"><path d="M7 5v14l11-7z"/></svg><span id="readL">Solo leer</span></button>
+      <button class="b" id="bFlip" type="button"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><path d="M9 13a3 3 0 0 0 6 0M15 13l-1.5-1.5M9 13l1.5 1.5"/></svg>Cámara</button>
+    </div>
+  </div>
+
+  <section class="sheet" id="edit" hidden>
+    <div class="in">
+      <h2>Guion y ajustes</h2>
+      <p>Una línea que empiece con <b>#</b> es una marca de escena (se ve pequeña y dorada). Escribe <b>[pausa]</b> en una línea para un silencio.</p>
+      <textarea id="txt" spellcheck="false" aria-label="Texto del guion"></textarea>
+      <div class="grid">
+        <label>Tamaño de letra <input id="fs" type="range" min="22" max="64" step="1" value="34"></label>
+        <label>Oscuridad del fondo del texto <input id="op" type="range" min="0" max="90" step="5" value="58"></label>
+        <label>Alto de la franja de lectura <input id="ht" type="range" min="30" max="70" step="2" value="46"></label>
+        <label>Cuenta regresiva <select id="cd"><option value="3">3 s</option><option value="5">5 s</option><option value="0">Sin cuenta</option></select></label>
+      </div>
+      <label class="ck"><input id="mir" type="checkbox"> Texto en espejo (para cristal de teleprompter)</label>
+      <label class="ck"><input id="hd" type="checkbox" checked> Pedir video 1080×1920</label>
+      <div class="acts">
+        <button class="pri" id="bSave" type="button">Listo</button>
+        <button class="sec" id="bDefault" type="button">Restaurar guion de ejemplo</button>
+      </div>
+      <p class="hint">Consejo: lee a la franja dorada; queda cerca del lente para que tu mirada parezca directa a cámara. Toca el texto para pausar y arrástralo para moverlo.</p>
+    </div>
+  </section>
+
+  <section class="sheet" id="done" hidden>
+    <div class="in">
+      <h2 id="doneT">Toma lista</h2>
+      <video id="out" controls playsinline></video>
+      <div class="acts">
+        <button class="pri" id="bShare" type="button" hidden>Guardar en Fotos / Compartir</button>
+        <a class="sec" id="bDl" href="#">Descargar video</a>
+        <button class="sec" id="bAgain" type="button">Otra toma</button>
+      </div>
+      <p class="hint" id="doneH"></p>
+    </div>
+  </section>
+</div>
+
+<script>
+{
+const DEF = `# Escena 1 — El poder de los hombres
+Hoy, Jensen Huang, el poderoso CEO de NVIDIA, comparece ante el Senado de los Estados Unidos.
+Dirige una de las empresas más influyentes del planeta, la que fabrica los chips que están impulsando la revolución de la inteligencia artificial.
+Hoy tendrá que responder preguntas ante hombres que tienen autoridad para investigarlo.
+Pero hay algo que debemos recordar…
+Ningún poder humano es eterno.
+[pausa]
+# Escena 2 — Una audiencia diferente
+Imagina por un momento que no solamente los empresarios, los presidentes o los líderes mundiales tuvieran que rendir cuentas.
+Imagina que un día tú y yo también tuviéramos que comparecer ante una autoridad de la que nadie puede escapar.
+No ante un juez humano.
+No ante un gobierno.
+Sino ante el mismo Dios.
+Y la Biblia habla de ese día.
+# Escena 3 — El Gran Trono Blanco
+Apocalipsis 20:11-12 describe una de las escenas más impresionantes de toda la Escritura.
+Juan contempla un gran trono blanco. Delante de él están los muertos, grandes y pequeños.
+Y se abren los libros.
+La Biblia dice que los muertos fueron juzgados según sus obras, conforme a lo que estaba escrito en aquellos libros.
+Piénsalo…
+En los tribunales humanos puedes contratar abogados, presentar argumentos y buscar una defensa.
+Pero delante de Dios no habrá corrupción,
+[pausa]
+influencias ni apariencias que puedan ocultar la verdad.
+# Escena 4 — Nadie escapará
+Y aquí está lo más importante:
+No importa cuánto dinero hayas acumulado.
+Cuántas empresas hayas construido.
+Cuántas personas conozcan tu nombre.
+La muerte no distingue entre poderosos y desconocidos.
+Y Hebreos 9:27 dice: «Está establecido para los hombres que mueran una sola vez, y después de esto el juicio».
+# Escena 5 — La pregunta final
+Hoy los hombres pueden llamar a declarar a los poderosos.
+Pero llegará un día en que todos tendremos que rendir cuentas delante de Dios.
+La pregunta no es si tu nombre aparecerá en los titulares de este mundo…
+La pregunta es: ¿estás preparado para encontrarte con tu Creador?
+[pausa]
+[pausa]`;
+
+const $ = id => document.getElementById(id);
+const stage=$('stage'), roll=$('roll'), prompt=$('prompt'), guide=$('guide'), cam=$('cam');
+const KEY='tp-somossal-v1';
+let st={txt:DEF,wpm:135,fs:34,op:58,ht:46,cd:3,mir:false,hd:true};
+try{Object.assign(st,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
+
+let pos=0, playing=false, last=0, stream=null, facing='user', rec=null, chunks=[], t0=0, tick=null, take=0, outUrl=null, outBlob=null, wake=null;
+
+const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const words=()=>st.txt.replace(/^#.*$/gm,'').replace(/\[pausa\]/g,'').split(/\s+/).filter(Boolean).length;
+const pauses=()=>(st.txt.match(/\[pausa\]/g)||[]).length;
+const fmt=s=>{s=Math.max(0,Math.round(s));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
+
+function render(){
+  roll.innerHTML=st.txt.split('\n').map(l=>{l=l.trim();if(!l)return'';
+    if(l.startsWith('#'))return`<p class="mk">${esc(l.replace(/^#+\s*/,''))}</p>`;
+    if(l==='[pausa]')return`<p class="ps">· · ·</p>`;
+    return`<p>${esc(l)}</p>`}).join('');
+  roll.style.fontSize=st.fs+'px';
+  prompt.style.height=st.ht+'%'; $('top').style.top=st.ht+'%';
+  prompt.style.background=`rgba(0,0,0,${st.op/100})`;
+  roll.classList.toggle('flip',st.mir);
+  $('wpm').value=st.wpm; $('wpmv').textContent=st.wpm+' pal/min';
+  $('est').textContent='Duración aprox. '+fmt(words()/st.wpm*60+pauses()*1.5);
+  place();
+}
+function guideY(){return prompt.clientHeight*0.3}
+function place(){
+  const g=guideY(); guide.style.top=g+'px';
+  roll.style.paddingTop=g+'px'; roll.style.paddingBottom=prompt.clientHeight+'px';
+  const max=Math.max(0,roll.scrollHeight-prompt.clientHeight-g);
+  pos=Math.min(Math.max(pos,0),max);
+  roll.style.transform=`translateY(${-pos}px)`+(st.mir?' scaleX(-1)':'');
+}
+function speed(){ // px per second so the whole text lasts words/wpm minutes
+  const textH=roll.scrollHeight-prompt.clientHeight-guideY();
+  const secs=words()/st.wpm*60+pauses()*1.5;
+  return textH/Math.max(secs,1);
+}
+function loop(t){
+  if(!playing)return;
+  const dt=last?(t-last)/1000:0; last=t;
+  pos+=speed()*dt; place();
+  const end=roll.scrollHeight-prompt.clientHeight-guideY();
+  if(pos>=end){pos=end;place();playing=false;setReadLabel()}
+  else requestAnimationFrame(loop);
+}
+function play(){if(playing)return;playing=true;last=0;requestAnimationFrame(loop);setReadLabel()}
+function pause(){playing=false;setReadLabel()}
+function setReadLabel(){$('readL').textContent=playing&&!rec?'Pausar':'Solo leer'}
+
+async function startCam(){
+  if(stream)stream.getTracks().forEach(t=>t.stop());
+  stream=null;
+  try{
+    if(!navigator.mediaDevices?.getUserMedia)throw new Error('no api');
+    const v={facingMode:facing};
+    if(st.hd){v.width={ideal:1080};v.height={ideal:1920};v.aspectRatio={ideal:9/16}}
+    stream=await navigator.mediaDevices.getUserMedia({video:v,audio:{echoCancellation:true,noiseSuppression:true}});
+    cam.srcObject=stream; cam.classList.toggle('mirror',facing==='user');
+    $('nocam').hidden=true; cam.hidden=false; $('go').classList.remove('read'); $('go').setAttribute('aria-label','Grabar');
+    $('bFlip').disabled=false;
+  }catch(e){
+    $('nocam').hidden=false; cam.hidden=true; $('go').classList.add('read'); $('go').setAttribute('aria-label','Leer');
+    $('bFlip').disabled=true;
+  }
+}
+function pickType(){
+  const list=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
+  try{return list.find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m))||''}catch(e){return''}
+}
+async function lockScreen(on){try{if(on&&navigator.wakeLock)wake=await navigator.wakeLock.request('screen');else if(wake){await wake.release();wake=null}}catch(e){}}
+
+function countdown(n){return new Promise(res=>{
+  const c=$('count'); if(!n){res();return}
+  c.hidden=false; let k=n; c.textContent=k;
+  const iv=setInterval(()=>{k--; if(k<=0){clearInterval(iv);c.hidden=true;res()} else c.textContent=k},1000);
+})}
+
+async function startRec(){
+  if(!stream){ // no camera: big button just reads
+    if(playing)pause(); else {await countdown(+st.cd); play()} return;
+  }
+  pause(); pos=0; place();
+  await countdown(+st.cd);
+  chunks=[]; const type=pickType();
+  try{rec=new MediaRecorder(stream,type?{mimeType:type,videoBitsPerSecond:8e6}:undefined)}catch(e){rec=new MediaRecorder(stream)}
+  rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+  rec.onstop=finish;
+  rec.start(1000); t0=Date.now(); stage.classList.add('on'); lockScreen(true);
+  tick=setInterval(()=>$('clock').textContent=fmt((Date.now()-t0)/1000),250);
+  play();
+}
+function stopRec(){ if(rec&&rec.state!=='inactive')rec.stop(); }
+function finish(){
+  clearInterval(tick); stage.classList.remove('on'); pause(); lockScreen(false);
+  const type=(rec&&rec.mimeType)||chunks[0]?.type||'video/mp4'; rec=null;
+  outBlob=new Blob(chunks,{type}); if(outUrl)URL.revokeObjectURL(outUrl); outUrl=URL.createObjectURL(outBlob);
+  take++; const ext=type.includes('mp4')?'mp4':'webm';
+  const name=`Somos Sal - toma ${take}.${ext}`;
+  $('out').src=outUrl; $('bDl').href=outUrl; $('bDl').setAttribute('download',name);
+  $('doneT').textContent=`Toma ${take} lista · ${$('clock').textContent}`;
+  $('doneH').textContent=ext==='webm'?'Este navegador graba en .webm; CapCut y la mayoría de editores lo abren. En iPhone se guarda en .mp4.':'Guarda cada toma antes de grabar otra: al cerrar la página se pierden.';
+  let canShare=false;
+  try{canShare=!!(navigator.canShare&&navigator.canShare({files:[new File([outBlob],name,{type})]}))}catch(e){}
+  $('bShare').hidden=!canShare; $('bShare').dataset.name=name;
+  $('done').hidden=false;
+}
+
+$('go').onclick=()=>{ if(rec)stopRec(); else startRec(); };
+$('bRead').onclick=async()=>{ if(rec)return; if(playing)pause(); else play(); };
+$('bReset').onclick=()=>{ pause(); pos=0; place(); };
+$('bFlip').onclick=()=>{ if(rec)return; facing=facing==='user'?'environment':'user'; startCam(); };
+$('wpm').oninput=e=>{st.wpm=+e.target.value; save(); render()};
+$('bEdit').onclick=()=>{ if(rec)return; pause();
+  $('txt').value=st.txt; $('fs').value=st.fs; $('op').value=st.op; $('ht').value=st.ht; $('cd').value=st.cd; $('mir').checked=st.mir; $('hd').checked=st.hd;
+  $('edit').hidden=false; };
+['fs','op','ht'].forEach(k=>$(k).oninput=e=>{st[k]=+e.target.value; render()});
+$('bSave').onclick=()=>{ const hd=$('hd').checked; const chg=hd!==st.hd;
+  Object.assign(st,{txt:$('txt').value,cd:+$('cd').value,mir:$('mir').checked,hd}); save(); $('edit').hidden=true; pos=0; render(); if(chg)startCam(); };
+$('bDefault').onclick=()=>{ $('txt').value=DEF; };
+$('bAgain').onclick=()=>{ $('done').hidden=true; $('out').pause(); pos=0; place(); $('clock').textContent='00:00'; };
+$('bShare').onclick=async()=>{ try{ await navigator.share({files:[new File([outBlob],$('bShare').dataset.name,{type:outBlob.type})],title:'Somos Sal'}) }catch(e){} };
+
+// tap to pause, drag to move
+let drag=null;
+prompt.addEventListener('pointerdown',e=>{drag={y:e.clientY,p:pos,moved:false,was:playing};prompt.setPointerCapture(e.pointerId)});
+prompt.addEventListener('pointermove',e=>{if(!drag)return;const d=e.clientY-drag.y;if(Math.abs(d)>6){drag.moved=true;playing=false}if(drag.moved){pos=drag.p-d;place()}});
+prompt.addEventListener('pointerup',()=>{if(!drag)return;if(!drag.moved){drag.was?pause():play()}else if(drag.was)play();drag=null});
+
+addEventListener('keydown',e=>{ if(!$('edit').hidden||!$('done').hidden)return;
+  if(e.code==='Space'){e.preventDefault(); playing?pause():play()}
+  if(e.key==='ArrowUp'){st.wpm=Math.min(220,st.wpm+5);save();render()}
+  if(e.key==='ArrowDown'){st.wpm=Math.max(80,st.wpm-5);save();render()} });
+const ro=new ResizeObserver(place); ro.observe(prompt);
+document.addEventListener('visibilitychange',()=>{ if(document.hidden&&rec)stopRec(); });
+
+render();
+startCam();
+}
+</script>
